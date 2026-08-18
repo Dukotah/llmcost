@@ -1,0 +1,116 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>LLMCost — LLM Token Counter & Multi-Model API Cost Estimator</title>
+  <meta name="description" content="Paste any text and instantly see the token count and estimated API cost across GPT, Claude, Gemini, DeepSeek and Groq models. Runs entirely in your browser — nothing is uploaded." />
+  <meta name="color-scheme" content="dark" />
+  <link rel="stylesheet" href="styles/main.css" />
+</head>
+<body>
+  <header class="site">
+    <div class="site-inner">
+      <div class="brand">
+        <h1><span class="logo">$</span> LLMCost</h1>
+      </div>
+      <p class="tagline">
+        Paste any text and instantly see the token count and estimated API cost across
+        the major language models — so you can compare costs before your bill surprises you.
+      </p>
+      <span class="privacy" title="No network calls. All computation is local.">
+        <span aria-hidden="true">&#128274;</span> Nothing leaves your browser — token counting runs 100% locally.
+      </span>
+    </div>
+  </header>
+
+  <main class="wrap">
+    <div class="grid">
+      <!-- INPUT -->
+      <section class="panel" aria-labelledby="in-h">
+        <h2 id="in-h">Your text</h2>
+        <label for="input">Paste a prompt, document, or transcript</label>
+        <textarea id="input" spellcheck="false" placeholder="Paste text here to count tokens and estimate cost across models…"></textarea>
+
+        <div class="examples" role="group" aria-label="Load an example">
+          <span class="sr-only">Load an example:</span>
+          <!-- example chips injected by app.js -->
+        </div>
+
+        <div class="counts" aria-live="polite">
+          <div class="count-item">
+            <div class="n" id="tok-count">0</div>
+            <div class="k">GPT tokens (exact)</div>
+          </div>
+          <div class="count-item">
+            <div class="n" id="char-count">0</div>
+            <div class="k">Characters</div>
+          </div>
+          <div class="count-item">
+            <div class="n" id="word-count">0</div>
+            <div class="k">Words</div>
+          </div>
+        </div>
+
+        <div class="field-row">
+          <div>
+            <label for="output-tokens">Expected output tokens</label>
+            <input type="number" id="output-tokens" min="0" step="50" value="500" inputmode="numeric" />
+          </div>
+          <div>
+            <label for="calls-per-day">Calls per day</label>
+            <input type="number" id="calls-per-day" min="0" step="1" value="1" inputmode="numeric" />
+          </div>
+        </div>
+        <div class="field-row single">
+          <div>
+            <label for="cached-fraction">Cached input fraction (0–100%) — applies cache-read rate</label>
+            <input type="number" id="cached-fraction" min="0" max="100" step="5" value="0" inputmode="numeric" />
+          </div>
+        </div>
+      </section>
+
+      <!-- RESULTS -->
+      <section class="panel" aria-labelledby="out-h">
+        <div class="results-head">
+          <h2 id="out-h" style="margin:0;">Cost across models</h2>
+          <button class="btn" id="copy-md" type="button">Copy as Markdown</button>
+        </div>
+        <div id="results">
+          <div class="empty">
+            <div class="big" aria-hidden="true">&#129518;</div>
+            <p>Paste text or load an example to see token counts and per-model cost.</p>
+          </div>
+        </div>
+      </section>
+    </div>
+
+    <div class="note">
+      <strong>How the numbers are computed.</strong>
+      GPT-family counts are <strong>exact</strong>: LLMCost runs the real o200k_base
+      byte-pair-encoding tokenizer locally (verified against the reference
+      <span class="mono">gpt-tokenizer</span> library). Claude and Gemini do not publish
+      downloadable tokenizers, so their counts are honest <span class="est-mark" title="Estimate — scaled from the exact GPT count by a documented per-family factor.">estimates</span>
+      scaled from the exact count; rows are marked with an asterisk. Pricing verified
+      <span class="verified" id="verified-date">2026-08-17</span> — see
+      <a href="data/SOURCES.md">data/SOURCES.md</a> for every source.
+      Prices change often; re-check before budgeting.
+    </div>
+
+    <p class="xlink">
+      Estimating an agent <em>loop</em>, not a single call? The cost grows quadratically as
+      context accumulates &mdash; see <a href="https://dukotah.github.io/agentburn/">AgentBurn</a>.
+    </p>
+  </main>
+
+  <footer class="site">
+    <div>MIT &middot; Built in the open &middot; Part of the Dukotah toolkit &mdash;
+      <a href="https://github.com/Dukotah" rel="noopener">github.com/Dukotah</a>
+    </div>
+  </footer>
+
+  <div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+  <script type="module" src="src/app.js"></script>
+</body>
+</html>

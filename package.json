@@ -1,0 +1,28 @@
+{
+  "name": "llmcost",
+  "version": "1.0.0",
+  "description": "LLM token counter & multi-model API cost estimator — paste text, see exact token counts and estimated cost across the major models. Runs entirely in your browser.",
+  "type": "module",
+  "scripts": {
+    "test": "node --test"
+  },
+  "keywords": [
+    "llm",
+    "tokens",
+    "tokenizer",
+    "o200k_base",
+    "gpt",
+    "claude",
+    "gemini",
+    "api-cost",
+    "pricing",
+    "estimator"
+  ],
+  "license": "MIT",
+  "author": "Dukotah",
+  "homepage": "https://dukotah.github.io/llmcost/",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/Dukotah/llmcost.git"
+  }
+}
