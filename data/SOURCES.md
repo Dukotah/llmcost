@@ -15,7 +15,7 @@ as a snapshot and re-check the source links before making budget decisions.
 | Claude Opus 5 | $5 | $25 | $0.50 | 1M |
 | Claude Sonnet 5 | $2 | $10 | $0.20 | 1M |
 | Claude Haiku 4.5 | $1 | $5 | $0.10 | 200k |
-| Claude Opus 4.8 (legacy) | $5 | $25 | $0.50 | 1M |
+| Claude Opus 4.8 | $5 | $25 | $0.50 | 1M |
 | Claude Sonnet 4.6 (legacy) | $3 | $15 | $0.30 | 1M |
 
 Note (direct from Anthropic docs): "Claude 4.7 and later models … use a newer tokenizer …

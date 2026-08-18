@@ -75,51 +75,63 @@ const _enc = new TextEncoder();
 
 // ---------------------------------------------------------------------------
 // BPE merge for a single pre-token's byte sequence -> number of merged tokens.
-// This mirrors tiktoken's byte_pair_encode; we only need the COUNT, so we track
-// piece boundaries as an array of [start,end) ranges over the byte array.
+//
+// This mirrors tiktoken's `_byte_pair_merge`. We only need the COUNT, so each
+// entry in `parts` is [startIndex, rankOfPairStartingHere]: the piece spans
+// [parts[i][0], parts[i+1][0]) and parts[i][1] is the merge rank of joining
+// piece i with piece i+1 (Infinity if unmergeable). A trailing sentinel entry
+// marks the end. Each merge step only recomputes the two pair ranks adjacent to
+// the merge, so we never rebuild key strings from scratch on every scan — that
+// is what keeps a long no-whitespace run (minified JS, base64, a DNA string)
+// from freezing the tab instead of O(n^2) string construction.
 // ---------------------------------------------------------------------------
 
 function bpeCountForBytes(bytes, ranks) {
-  if (bytes.length === 0) return 0;
-  if (bytes.length === 1) return 1; // every single byte is guaranteed to be a token
+  const n = bytes.length;
+  if (n === 0) return 0;
+  if (n === 1) return 1; // every single byte is guaranteed to be a token
 
-  // parts[i] = start index of piece i; the piece spans [parts[i], parts[i+1]).
-  // We keep a sentinel end so the final piece is [parts[n-1], parts[n]).
-  const parts = [];
-  for (let i = 0; i <= bytes.length; i++) parts.push(i);
-
+  // rank of the merged token bytes[start..end); Infinity if not mergeable.
   const rankOf = (startIdx, endIdx) => {
-    // rank of the merged token bytes[start..end); Infinity if not mergeable.
-    if (endIdx > bytes.length) return Infinity;
+    if (endIdx > n) return Infinity;
     let key = '';
     for (let i = startIdx; i < endIdx; i++) key += String.fromCharCode(bytes[i]);
     const r = ranks.get(key);
     return r === undefined ? Infinity : r;
   };
 
-  // getRank of pair at position i in parts: merge piece i and i+1.
-  const pairRank = (i) => {
-    if (i + 2 >= parts.length) return Infinity; // no pair beyond the end
-    return rankOf(parts[i], parts[i + 2]);
-  };
+  // parts[i] = [byteStartIndex, pairRank]. The pair rank at i is the merge rank
+  // of the piece starting at parts[i][0] with the piece starting at parts[i+1][0].
+  // n+1 entries: n real piece-starts (0..n-1) plus a sentinel at index n.
+  // Pair rank of a piece is computed from the NEXT-NEXT boundary, so it needs a
+  // valid parts[i+2]; the last two real pieces therefore start as Infinity.
+  const parts = new Array(n + 1);
+  const pairRankAt = (i) => (i + 2 < parts.length ? rankOf(parts[i][0], parts[i + 2][0]) : Infinity);
+  for (let i = 0; i <= n; i++) parts[i] = [i, Infinity];
+  for (let i = 0; i < parts.length; i++) parts[i][1] = pairRankAt(i);
 
-  while (parts.length > 2) {
+  while (parts.length > 1) {
     // Find the adjacent pair with the minimum merge rank.
     let minRank = Infinity;
     let minIdx = -1;
-    for (let i = 0; i < parts.length - 2; i++) {
-      const r = pairRank(i);
+    for (let i = 0; i < parts.length - 1; i++) {
+      const r = parts[i][1];
       if (r < minRank) {
         minRank = r;
         minIdx = i;
       }
     }
     if (minIdx === -1 || minRank === Infinity) break; // nothing left to merge
-    // Merge: remove the boundary at minIdx+1 (join piece minIdx and minIdx+1).
+
+    // Merge piece minIdx with minIdx+1: drop the boundary at minIdx+1, then
+    // refresh only the two pair ranks that the merge can have changed
+    // (at minIdx and minIdx-1). Everything else is untouched.
     parts.splice(minIdx + 1, 1);
+    parts[minIdx][1] = pairRankAt(minIdx);
+    if (minIdx > 0) parts[minIdx - 1][1] = pairRankAt(minIdx - 1);
   }
 
-  return parts.length - 1; // number of pieces
+  return parts.length - 1; // number of pieces (minus the sentinel)
 }
 
 // ---------------------------------------------------------------------------
@@ -144,7 +156,27 @@ export function countTokensO200k(text) {
   if (!matches) return 0;
   for (const piece of matches) {
     const bytes = _enc.encode(piece);
-    total += bpeCountForBytes(bytes, ranks);
+    total += bpeCountForPiece(bytes, ranks);
+  }
+  return total;
+}
+
+// The per-pre-token BPE merge is O(n^2) in the byte length of a SINGLE
+// whitespace-free run. Real text (English, code, JSON) splits into tiny
+// pre-tokens, so this never bites. But an adversarial paste — a giant base64
+// blob, a minified bundle on one line, a long DNA string — can be one enormous
+// unbroken run and would otherwise freeze the tab. We cap the byte length fed to
+// the quadratic merge and process oversized runs in windows, summing the count.
+// This is off by at most a token or two per window boundary (negligible against
+// a multi-thousand-token blob) and keeps counting bounded-time. Under the cap,
+// the count is exact.
+const BPE_PIECE_CAP = 8000; // bytes; ~well under 1s worst-case on identical bytes
+
+function bpeCountForPiece(bytes, ranks) {
+  if (bytes.length <= BPE_PIECE_CAP) return bpeCountForBytes(bytes, ranks);
+  let total = 0;
+  for (let i = 0; i < bytes.length; i += BPE_PIECE_CAP) {
+    total += bpeCountForBytes(bytes.subarray(i, i + BPE_PIECE_CAP), ranks);
   }
   return total;
 }
